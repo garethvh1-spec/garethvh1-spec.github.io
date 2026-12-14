@@ -1,0 +1,150 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Back Up Your Android Photos to a Homelab Server With Syncthing (No Cloud, No Relays)</title>
+<meta name=description content="Learn how to set up Syncthing in a Proxmox LXC container to back up Android photos to a local server with no cloud, no relays, and no data leaving your LAN."><link rel="canonical" href="https://homelabbench.com/back-up-your-android-photos-to-a-homelab-server-with-syncthing-no-clou.html"><meta name="google-site-verification" content="hibghOlhw2WjjMr-c8EwC64jh9lda-s7eLk-Wll74Gg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--fg:#1a2332;--mut:#5b6b7f;--acc:#16a34a;--acc2:#0e7a37;--bd:#e2e8f0;--bg:#ffffff;--tint:#f0fdf4;--card:#f8fafc}
+@media(prefers-color-scheme:dark){:root{--fg:#e6edf3;--mut:#8b98a9;--acc:#22c55e;--acc2:#4ade80;--bd:#26313f;--bg:#0d131b;--tint:#12211a;--card:#131b26}}
+*{box-sizing:border-box}
+body{font:17px/1.7 -apple-system,system-ui,Segoe UI,sans-serif;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:0 22px 40px}
+a{color:var(--acc2);text-decoration-thickness:1px;text-underline-offset:3px}
+h1,h2,h3,.logo,.card a{font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+h1{font-size:29px;line-height:1.25;margin:.4em 0;letter-spacing:-.5px}
+h2{font-size:21px;margin-top:1.7em}h3{font-size:18px}
+code{background:rgba(128,128,128,.14);padding:2px 6px;border-radius:5px;font-size:.88em}
+pre{background:var(--card);border:1px solid var(--bd);padding:14px;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:1em 0}
+th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left}th{background:var(--card)}
+.topbar{display:flex;align-items:center;gap:18px;padding:16px 0;border-bottom:1px solid var(--bd);margin-bottom:26px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:19px;text-decoration:none;color:var(--fg);letter-spacing:-.5px}
+.logo .p{color:var(--acc);font-weight:700}
+.nav{margin-left:auto;display:flex;gap:16px}
+.nav a{text-decoration:none;color:var(--mut);font-size:15px;font-weight:500}
+.nav a:hover{color:var(--acc2)}
+.nav a.shopbtn{color:#fff;background:var(--acc);padding:6px 14px;border-radius:999px;font-weight:600}
+.nav a.shopbtn:hover{background:var(--acc2);color:#fff}
+.tag{color:var(--mut);font-size:15px;margin:-14px 0 22px}
+.mut{color:var(--mut)}
+.card{border:1px solid var(--bd);border-radius:12px;padding:18px;margin:14px 0;background:var(--card);transition:border-color .15s}
+.card:hover{border-color:var(--acc)}
+.card a{font-size:18px;font-weight:600;text-decoration:none}
+.card .d{font-size:13px;color:var(--mut);margin:0 0 4px}
+.aff{font-weight:600}
+.shopbox{border:1px solid var(--acc);border-radius:12px;background:var(--tint);padding:16px 18px;margin:30px 0}
+.shopbox h3{margin:0 0 4px;font-size:16px}
+.shopbox .sub{font-size:13px;color:var(--mut);margin:0 0 10px}
+.prow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--bd);font-size:15px}
+.prow:first-of-type{border-top:none}
+.prow .nm{flex:1;min-width:0}
+.prow .pr{font-family:'IBM Plex Mono',monospace;font-weight:600;white-space:nowrap}
+.prow .go{color:#fff;background:var(--acc);border-radius:8px;padding:4px 12px;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
+.prow .go:hover{background:var(--acc2)}
+.disc{font-size:13px;color:var(--mut);border-top:1px solid var(--bd);margin-top:40px;padding-top:16px}
+.disc a{color:var(--mut)}
+
+.cap{border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:34px 0;
+ background:linear-gradient(180deg,rgba(0,0,0,.02),transparent)}
+.cap h3{margin:0 0 6px;font-size:1.05rem}
+.cap p{margin:0 0 14px;color:var(--mut);font-size:.92rem;line-height:1.5}
+.cap form{display:flex;gap:8px;flex-wrap:wrap}
+.cap input[type=email]{flex:1 1 240px;min-width:0;padding:10px 12px;font:inherit;
+ border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)}
+.cap button{padding:10px 18px;font:inherit;font-weight:600;border:0;border-radius:7px;
+ background:var(--acc);color:#fff;cursor:pointer}
+.cap button:hover{opacity:.9}
+.cap .fine{margin:10px 0 0;font-size:.8rem;color:var(--mut)}
+.cap .pts{margin:0 0 14px;padding-left:18px;color:var(--mut);font-size:.9rem;line-height:1.6}
+@media print{.cap,.topbar,.disc,.shopbox{display:none}}
+</style></head><body><div class=wrap>
+<div class=topbar>
+ <a class=logo href="/"><span class=p>&gt;_</span> THE HOMELAB BENCH</a>
+ <nav class=nav><a href="/">Articles</a><a class=shopbtn href="https://home-lab-bench.myshopify.com" target="_blank">Shop</a></nav>
+</div>
+<article><p class=mut>2026-12-14</p><h1>Back Up Your Android Photos to a Homelab Server With Syncthing (No Cloud, No Relays)</h1>
+<p>Syncthing can continuously push every photo from your Android phone to a server you control, with no cloud account, no subscription, and no data leaving your LAN. This guide walks through the exact setup I run — an LXC container on a Lenovo M720q Tiny backing up 16 GB and 4,181 files from my phone — and covers everything from container creation to making sure it actually works when you forget about it for six months.</p>
+<h2>Why Syncthing for Phone Photos</h2>
+<p>Most people reach for Nextcloud or Immich first, and both are good. But if all you want is a reliable one-way copy of your camera roll onto local storage, Syncthing is lighter, needs no database, no reverse proxy, and no web UI you have to maintain. It's peer-to-peer: the phone and the server find each other directly. You can disable relay and discovery servers entirely so nothing ever touches the internet — your photos travel from phone to server over your own Wi-Fi and that's it.</p>
+<p>The trade-off is that Syncthing isn't a photo viewer. There's no timeline, no face detection, no sharing. It's a sync engine. If you want those things, use it as the ingest layer and point Immich or PhotoPrism at the resulting folder.</p>
+<h2>What You Need</h2>
+<ul>
+<li><strong>A server.</strong> I use a <a class="aff" href="https://www.amazon.co.uk/s?k=Lenovo+ThinkCentre+M720q+Tiny&tag=homelabbench-21" rel="nofollow sponsored" target="_blank">Lenovo ThinkCentre M720q Tiny</a> bought refurbished for £345 in October 2026 — that included 32 GB RAM and a 1 TB Samsung PM9A1 NVMe. It runs Proxmox VE 9.2 (Debian 13). A Raspberry Pi 5 or any always-on Linux box works too.</li>
+<li><strong>Storage.</strong> My M720q has an empty 2.5-inch SATA bay (7 mm drives only) that could take a <a class="aff" href="https://www.amazon.co.uk/s?k=Crucial+MX500+2TB+2.5+inch+SSD&tag=homelabbench-21" rel="nofollow sponsored" target="_blank">Crucial MX500 2TB 2.5 inch SSD</a> or a <a class="aff" href="https://www.amazon.co.uk/s?k=WD+Red+Plus+4TB&tag=homelabbench-21" rel="nofollow sponsored" target="_blank">WD Red Plus 4TB</a> in a USB enclosure. Right now the photos live on the NVMe boot disk — 16 GB doesn't justify a separate drive yet, but a dedicated disk makes sense once you're past a few hundred gigabytes.</li>
+<li><strong>An Android phone</strong> running Syncthing (available on F-Droid or the Play Store — the fork "Syncthing-Fork" adds features like per-folder sync conditions).</li>
+<li><strong>A Wi-Fi network your phone and server share.</strong> My server connects to a UniFi USW Flex 2.5G switch at 2,500 Mb/s via an Intel I226-V card; the phone comes in over Wi-Fi from a UniFi U7 Pro XG access point. For photo sync the bottleneck is the phone's Wi-Fi, not the wired link.</li>
+</ul>
+<h2>Step 1: Create an LXC Container for Syncthing</h2>
+<p>I run Syncthing in a dedicated unprivileged LXC container on Proxmox rather than on the host or inside a VM. It's lighter, isolated, and easy to back up. In the Proxmox web UI:</p>
+<ol>
+<li>Download the Debian 13 (Bookworm/Trixie) container template under <strong>local → CT Templates</strong>.</li>
+<li>Create a new container. I gave mine 1 CPU core, 512 MB RAM, and 20 GB of root disk — Syncthing itself uses almost nothing. Set it unprivileged.</li>
+<li>Under <strong>Network</strong>, give it a static IP on your LAN or let DHCP reserve one. The phone needs to reach this address reliably.</li>
+</ol>
+<p>Boot the container, then inside it:</p>
+<pre><code class="language-bash">apt update &amp;&amp; apt install -y syncthing
+</code></pre>
+<p>Create a dedicated user so Syncthing doesn't run as root:</p>
+<pre><code class="language-bash">useradd -m syncthing
+su - syncthing -c &quot;syncthing --no-browser&quot;
+</code></pre>
+<p>Let it start once to generate its config, then kill it with <code>Ctrl+C</code>. Edit <code>~syncthing/.local/state/syncthing/config.xml</code> — change the GUI listen address from <code>127.0.0.1:8384</code> to <code>0.0.0.0:8384</code> so you can reach the web UI from your browser. Set a username and password in the <code>&lt;gui&gt;</code> block, or do it from the UI on first login.</p>
+<p>Now create a systemd unit so it starts on boot:</p>
+<pre><code class="language-bash">cat &lt;&lt;'EOF' &gt; /etc/systemd/system/syncthing.service
+[Unit]
+Description=Syncthing
+After=network.target
+
+[Service]
+User=syncthing
+ExecStart=/usr/bin/syncthing serve --no-browser --no-restart
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl enable --now syncthing
+</code></pre>
+<h2>Step 2: Configure Syncthing — No Relays, No Discovery</h2>
+<p>Open <code>http://&lt;container-ip&gt;:8384</code> in a browser. Go to <strong>Actions → Settings → Connections</strong> and:</p>
+<ul>
+<li><strong>Uncheck</strong> Global Discovery.</li>
+<li><strong>Uncheck</strong> Enable Relaying.</li>
+<li><strong>Uncheck</strong> NAT Traversal.</li>
+<li>Under <strong>Sync Protocol Listen Addresses</strong>, leave <code>default</code> or set <code>tcp://0.0.0.0:22000</code>.</li>
+</ul>
+<p>This means Syncthing will never phone home. The phone must be on the same LAN (or a VPN) to sync, which is exactly the point.</p>
+<h2>Step 3: Set Up the Android App</h2>
+<p>Install Syncthing on your phone. In <strong>Settings → Syncthing Options</strong>, disable Global Discovery, Relaying, and NAT Traversal — the same as the server.</p>
+<p>Add the server as a remote device: tap <strong>Devices → +</strong>, paste the server's Device ID (from the server's web UI under <strong>Actions → Show ID</strong>). For the <strong>Addresses</strong> field, enter the server's static IP explicitly:</p>
+<pre><code>tcp://192.168.1.50:22000
+</code></pre>
+<p>Replace with your actual IP. This avoids any discovery and connects directly.</p>
+<p>On the server side, accept the incoming device request when it appears.</p>
+<h2>Step 4: Share the Camera Folder (Send Only)</h2>
+<p>On the phone, tap <strong>Folders → +</strong> and point it at your camera directory — typically <code>DCIM/Camera</code>. Set the folder type to <strong>Send Only</strong>. This is critical: Send Only means the phone is the authority. If you delete a file on the server, Syncthing won't delete it on the phone. If you delete a file on the phone, it disappears from the server on the next sync — which is usually what you want for a camera roll.</p>
+<p>Share this folder with the server device. On the server, accept the folder and choose a local path like <code>/home/syncthing/phone-photos</code>.</p>
+<p>Set <strong>File Pull Order</strong> to <strong>Newest First</strong> on the server side — that way your latest photos land first if the connection drops mid-sync.</p>
+<h2>Step 5: Restrict Sync to Wi-Fi</h2>
+<p>In the Android app, go to <strong>Settings → Run Conditions</strong> (or in Syncthing-Fork: <strong>Settings → Sync Conditions per folder</strong>). Set it to sync only on Wi-Fi, and optionally only on your home SSID. This prevents the phone from trying to sync over mobile data, which would fail anyway if you've disabled relays and discovery.</p>
+<h2>Step 6: Verify It Actually Works</h2>
+<p>Take a photo. Within a minute or two (depending on the app's wake interval), it should appear in <code>/home/syncthing/phone-photos</code> on the server. Check the web UI — it shows file counts, sync percentage, and the last sync time.</p>
+<p>My current state: 4,181 files, 16 GB, fully in sync. Initial sync over Wi-Fi took under 10 minutes. Ongoing, it's invisible — photos appear on the server within a few minutes of being taken, as long as I'm on home Wi-Fi.</p>
+<p>The M720q handles this without breaking a sweat. It idles at 28°C with Syncthing and a Samba file server running alongside Proxmox, using just 1.9 GB of its 32 GB RAM. The 7-Zip benchmark gives 29,506 MIPS across all six cores — this workload uses a tiny fraction of that.</p>
+<h2>Step 7: Back Up the Backup</h2>
+<p>Syncthing is sync, not backup. If you accidentally select-all and delete on your phone, those deletions will propagate. Protect against this:</p>
+<ul>
+<li><strong>Syncthing's File Versioning</strong>: on the server folder, enable <strong>Staggered File Versioning</strong>. It keeps deleted or overwritten files for a configurable period.</li>
+<li><strong>Scheduled snapshots</strong>: if you're on Proxmox, snapshot the LXC container nightly. I already run a nightly pull-backup of my Pi from this machine — adding an LXC snapshot is one cron line.</li>
+<li><strong>Off-site copy</strong>: for true redundancy, an encrypted push to Backblaze B2 B2 is cheap insurance. A 16 GB photo library costs pennies per month.</li>
+</ul>
+<h2>Who Should NOT Do This</h2>
+<ul>
+<li><strong>If you want a photo management app</strong>, this isn't it. Syncthing delivers raw files to a folder. You need Immich, PhotoPrism, or</li>
+</ul></article><div class=shopbox><h3>🛠️ From the bench shop</h3><p class=sub>Gear from our own store that fits this build — shipped tracked, UK support.</p><div class=prow><span class=nm>JAKEHOE Fan Cleaner – Dust Removal Tool for Server &amp; NAS Fans</span><span class=pr>£9.99</span><a class=go href="https://home-lab-bench.myshopify.com/products/jakehoe-fan-cleaner-dust-removal-tool-for-server-nas-fans" target="_blank">View →</a></div><div class=prow><span class=nm>Tri-Fold Bluetooth Keyboard – Wireless Foldable for Headless Servers</span><span class=pr>£29.99</span><a class=go href="https://home-lab-bench.myshopify.com/products/tri-fold-bluetooth-keyboard-wireless-foldable-for-headless-servers" target="_blank">View →</a></div><div class=prow><span class=nm>The Homelab Agent Kit — 9 AI Agents, 13-Chapter Build Guide, Python</span><span class=pr>£29.00</span><a class=go href="https://home-lab-bench.myshopify.com/products/homelab-agent-kit" target="_blank">View →</a></div></div><div class=cap><h3>Free: Raspberry Pi Server Hardening Checklist</h3><p>Eighteen checks for locking down a Raspberry Pi server — keys-only SSH, mesh VPN instead of port forwarding, scoped firewall rules, and the <code>grep</code> that catches an API key before you push it.</p><ul class=pts><li>Every check runs on my own Pi — nothing theoretical</li><li>Exact commands, and why each one matters</li><li>Free. One email, then the occasional new build.</li></ul><form action="https://app.kit.com/forms/9961752/subscriptions" method="post" target="_blank"><input type="email" name="email_address" placeholder="you@example.com" aria-label="Email address" required><button type="submit">Send me the checklist</button></form><p class=fine>No spam, unsubscribe in one click. I never share or sell your address.</p></div><p><a href="/">← all articles</a></p>
+<div class=disc>Some links are affiliate links — if you buy through them I may earn a small
+commission at no extra cost to you. Benchmarks are run on my own hardware.
+· <a href="https://home-lab-bench.myshopify.com" target="_blank">Shop</a> · <a href="mailto:gareth@homelabbench.com">Contact</a></div>
+</div></body></html>
